@@ -2,7 +2,7 @@
 
 This is an incremental delivery plan, not a promise of future completion by any agent. A new agent should read the brief and AGENTS.md, inspect the current repository, then perform the first incomplete slice. Implement vertical slices, not a large scaffold of empty modules. Each milestone must remain runnable. Keep a live `docs/STATUS.md` recording completed, verified, blocked and deferred items and actual test commands/results. Proposed version numbers describe capability gates, not dates.
 
-**Decision — agent-first (Jason Donnelly, Dec 16 2026):** the headless engine and CLI are the primary product; the Qt editor stays in scope but moves later. v0.1 is now "engine + agent interface" (see PROJECT_BRIEF §2.10). Local agents (small local LLMs on Windows, often text-only) are the dev priority. Remote agents (Grok Bots etc.) get a thin MCP wrapper over the CLI once the CLI is solid: milestone "MCP wrapper", scheduled after v0.1. Existing milestone numbers are unchanged, so references such as "v0.3" in ACCEPTANCE and the brief still hold.
+**Decision — agent-first (Jason Donnelly, Dec 16 2026):** the headless engine and CLI are the primary product; the Qt editor stays in scope but moves later. v0.1 is now "engine + agent interface" (see PROJECT_BRIEF §2.10). Local agents (small local LLMs on Windows, often text-only) are the dev priority. Remote agents (Grok Bots etc.) get a thin MCP wrapper over the CLI once the CLI is solid: milestone "MCP wrapper", scheduled after v0.1. The v0.2 Qt editor waits until the MCP wrapper passes its exit gate. Existing milestone numbers are unchanged, so references such as "v0.3" in ACCEPTANCE and the brief still hold.
 
 ## M0 — Foundation and baseline
 
@@ -26,7 +26,7 @@ This is an incremental delivery plan, not a promise of future completion by any 
 
 ## v0.2 — Functional desktop editor
 
-Stays in scope; no longer the primary product (decision Dec 16 2026). Starts after v0.1. The editor calls the same engine and produces the same full-resolution pixels as the CLI.
+Stays in scope; no longer the primary product (decision Dec 16 2026). Starts after the MCP wrapper milestone passes its exit gate (Jason, Dec 16 2026). The editor calls the same engine and produces the same full-resolution pixels as the CLI.
 
 - Qt canvas, import/export, zoom/pan and before/after/split; original/processed/mask inspection; editable point/ellipse and directional geometry; layer stack and processor controls, per-layer masks, basic curve editor and numeric entry, presets, palette selection/editing and GPL import/export.
 - Undo/redo for all exposed document edits, save/open and dirty state; clipboard/drag/drop. Background render jobs, cancellation, stale result rejection, proxy and accurate preview, cache separation, responsive edits. No blank controls for future functionality. UI error and progress states, render revision visibility.
