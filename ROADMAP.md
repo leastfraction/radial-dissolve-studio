@@ -2,6 +2,8 @@
 
 This is an incremental delivery plan, not a promise of future completion by any agent. A new agent should read the brief and AGENTS.md, inspect the current repository, then perform the first incomplete slice. Implement vertical slices, not a large scaffold of empty modules. Each milestone must remain runnable. Keep a live `docs/STATUS.md` recording completed, verified, blocked and deferred items and actual test commands/results. Proposed version numbers describe capability gates, not dates.
 
+**Decision — agent-first (Jason Donnelly, Dec 16 2026):** the headless engine and CLI are the primary product; the Qt editor stays in scope but moves later. v0.1 is now "engine + agent interface" (see PROJECT_BRIEF §2.10). Local agents (small local LLMs on Windows, often text-only) are the dev priority. Remote agents (Grok Bots etc.) get a thin MCP wrapper over the CLI once the CLI is solid: milestone "MCP wrapper", scheduled after v0.1. Existing milestone numbers are unchanged, so references such as "v0.3" in ACCEPTANCE and the brief still hold.
+
 ## M0 — Foundation and baseline
 
 - Initialize private/local repository or use the supplied one without overwriting work. Check Python and wheels on Windows; select a supported baseline. Set up pyproject, dependency lock, src package, pytest, Ruff, typing and CI. Document one-command or short reproducible environment setup for Windows and headless test platform.
@@ -9,14 +11,22 @@ This is an incremental delivery plan, not a promise of future completion by any 
 - Establish minimal headless render and PNG I/O through real engine, with a smoke test opening the resulting file. No need to build unused stubs.
 - Exit: reproducible clean install, passing baseline tests, real PNG artifact and diff. No GUI required.
 
-## v0.1 — Headless engine / vertical proof
+## v0.1 — Engine + agent interface
 
 - True quantization (median cut and fixed palette), Floyd–Steinberg, Atkinson, Bayer 2/4/8/16, deterministic white-noise dithering. Gaussian/disk blur, basic pixelation, seeded grain; required basic tone controls. Reference numerical tests.
 - Point/ellipse and shape-derived EDT field from supplied rasterized polygon or mask; directional generator, curves, mask math. Normal alpha, hard contour, ordered dissolve, white-noise dissolve and error-diffused mask. Implement exact opaque/transparent endpoint semantics and protected original.
 - Model/layer stack with source and pre-mask layer reference, dependency validation, deterministic source and render identities. Implement simple cache separation, headless CLI and minimal versioned project manifest + safe save/load (enough for every v0.1 feature). Built-in default preset and synthetic sample assets.
-- Exit: headless renders demonstrate radial protection, contour protection, discrete palette-exact output, processor-order differences and saved project reproducibility. Real artifacts and tests. All engine tests in ACCEPTANCE applicable to these features pass.
+- Agent interface (PROJECT_BRIEF §2.10): strict inputs (photo, mask PNGs, small JSON recipe) with byte-identical output for identical inputs; recipes and presets as editable JSON text with a published schema; `rds describe --json` covering every processor, parameter, range and default, generated from the validation registry; fix-it error messages, `--json` output and stable documented exit codes; sketch input in strict colour-legend mode (engine diffs the sketch against the original and writes masks + recipe) and loose mode (a vision-capable calling agent converts marks to strict inputs; the engine does not interpret loose marks); fast proxy previews labelled as proxy; `rds variants` contact sheet with JSON index; fixed seeds in the recipe. `rds --help` must be enough, with a marked-up photo, for a fresh agent to reach the right render.
+- Exit: headless renders demonstrate radial protection, contour protection, discrete palette-exact output, processor-order differences and saved project reproducibility. Real artifacts and tests. All engine tests in ACCEPTANCE applicable to these features pass. Agent-interface gates D08–D09 and the fresh-agent gate G01/G02 in ACCEPTANCE pass, on Windows for the local text-only path.
+
+## MCP wrapper — remote agents (after v0.1)
+
+- Thin MCP server exposing the v0.1 CLI commands (`describe`, `render`, sketch parsing, `variants`, `validate`, `inspect`) as tools, passing through the same JSON results, fix-it errors and exit codes. No rendering logic of its own; it calls the CLI or the same engine entry points. Runs locally, no network service required. Check the MCP SDK license before adding it.
+- Exit: every wrapped command returns the same JSON and output pixels as the CLI for the same inputs (compared in tests); errors and exit codes map one-to-one; the fresh-agent gate G03 in ACCEPTANCE passes through MCP with a remote agent that has only the marked-up photo and the tool list. Starts only after v0.1 exit is met.
 
 ## v0.2 — Functional desktop editor
+
+Stays in scope; no longer the primary product (decision Dec 16 2026). Starts after v0.1. The editor calls the same engine and produces the same full-resolution pixels as the CLI.
 
 - Qt canvas, import/export, zoom/pan and before/after/split; original/processed/mask inspection; editable point/ellipse and directional geometry; layer stack and processor controls, per-layer masks, basic curve editor and numeric entry, presets, palette selection/editing and GPL import/export.
 - Undo/redo for all exposed document edits, save/open and dirty state; clipboard/drag/drop. Background render jobs, cancellation, stale result rejection, proxy and accurate preview, cache separation, responsive edits. No blank controls for future functionality. UI error and progress states, render revision visibility.
@@ -45,7 +55,7 @@ This is an incremental delivery plan, not a promise of future completion by any 
 
 ## Post-v1 candidates (not core scope)
 
-GIMP 3 plugin/integration, layered export enhancements, chromatic decomposition, spatial palette mapping and multi-scale/iterative degradation, more print/texture algorithms, more advanced batch interface, GPU acceleration only after equivalence and performance proof. General-purpose node editor, AI editing, painting/retouching and video remain excluded unless the owner revises scope.
+GIMP 3 plugin/integration, layered export enhancements, chromatic decomposition, spatial palette mapping and multi-scale/iterative degradation, more print/texture algorithms, more advanced batch interface, browser port, GPU acceleration only after equivalence and performance proof. General-purpose node editor, AI editing, painting/retouching and video remain excluded unless the owner revises scope.
 
 ## Practical planning estimates
 
