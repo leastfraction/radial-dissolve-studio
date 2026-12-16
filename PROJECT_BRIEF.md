@@ -1,17 +1,19 @@
 # Radial Dissolve Studio
 ## Product and engineering specification — revision 1.0
 
-**Status:** approved concept; implementation not yet commissioned or verified.  
-**Target:** a standalone, local-first Python desktop application, Windows first, portable to macOS and Linux.  
-**Audience:** human developers and autonomous coding agents.  
+**Status:** approved concept; implementation not yet commissioned or verified. Direction revised to agent-first on Dec 16 2026 (see decision note below).  
+**Target:** a local-first Python headless engine and CLI, driven primarily by AI agents, Windows first, portable to macOS and Linux. A traditional Qt desktop editor stays in scope but comes later.  
+**Audience:** human developers, autonomous coding agents, and AI agents that operate the finished CLI (small local models on Windows, often text-only, are the dev priority; remote agents such as Grok Bots are also supported).  
 **Authority:** this document contains the complete product intent and requirements; no prior chat is required. `AGENTS.md` supplies mandatory contributor behavior.  
+**Decision — agent-first (Jason Donnelly, Dec 16 2026):** the headless engine and CLI are the primary product. v0.1 is "engine + agent interface": strict deterministic inputs (photo, mask PNGs, small JSON recipe), sketch input, recipes and presets as editable text, `rds describe --json`, fix-it errors with JSON output and stable exit codes, fast proxy previews, a `variants` contact sheet, and fixed seeds. Local agents are the dev priority; remote agents are supported through a thin MCP wrapper over the CLI once the CLI is solid. The Qt editor stays in scope and moves later. Principle: fuzzy interpretation belongs to the calling agent, never the engine. Requirements are in §2.10; milestones in `ROADMAP.md`; the fresh-agent gate in `ACCEPTANCE.md` §G.
+
 **Scope convention:** MUST = release requirement for the specified milestone; SHOULD = recommended default unless evidence supports a change; MAY = optional. Proposed numerical defaults and performance budgets are engineering starting points, not previously measured results.
 
 ## 1. Executive brief
 
 Build a specialized photographic processing and compositing editor that can make a photograph progressively transform from its original high-fidelity representation into genuinely blurred, palette-restricted, dithered, grainy, pixelated, or otherwise degraded representations, and ultimately into darkness. Its original use case is a focal point or focal region that remains completely untouched while the surrounding image degrades with distance. This is a starting preset, not the limit of the product.
 
-The essential innovation is to decouple **what processing is performed**, **where it applies**, and **how the resulting representations are combined**. The user may define arbitrary spatial fields, select genuine processing algorithms and palettes, and combine independent processed versions of the source through conventional alpha or discrete pixel replacement. The tool should feel like a focused creative instrument with substantial depth, rather than an ordinary editor with a novelty filter.
+The essential innovation is to decouple **what processing is performed**, **where it applies**, and **how the resulting representations are combined**. The user may define arbitrary spatial fields, select genuine processing algorithms and palettes, and combine independent processed versions of the source through conventional alpha or discrete pixel replacement. The tool should feel like a focused creative instrument with substantial depth, rather than an ordinary editor with a novelty filter. Its primary interface is the headless CLI, built so that AI agents can drive it reliably for fast production and iteration; the Qt editor is a later front end over the same engine.
 
 A standalone HTML prototype called Radial Dissolve v0.1 exists (included under `reference/` when available). It established the original visual direction and the usefulness of independently adjustable radial effects. It is an illustrative reference, not a required codebase or parity contract. Do not port its approximations mechanically. The Python product is a new implementation; preserve the prototype unchanged.
 
@@ -22,6 +24,9 @@ A standalone HTML prototype called Radial Dissolve v0.1 exists (included under `
 - Protect multiple disconnected regions; use a luminance mask to push shadows toward two-color stippling while highlights remain photographic. Hand-paint exceptions.
 - Build a deliberate transition between a four-color CGA-style representation and an eight-color custom palette using discrete ordered or stochastic dissolution. Inspect individual pixels to verify no new colors were synthesized by the transition.
 - Create an irregular or directional degradation field, combine it with a drawn shape, edit its curve, and export a final image or a layered document for further work in GIMP/Krita.
+- Agent, strict: give a local text-only model the photo, a sketch drawn in the strict colour legend, and `rds --help`. The engine diffs the sketch against the original, writes mask PNGs and a recipe, and renders; the model never has to see the image.
+- Agent, loose: the user circles a face and scribbles "dither" on a copy of the photo in any editor. A vision-capable calling agent reads the marks, writes mask PNGs and a JSON recipe, and calls `rds render`.
+- Agent, iteration: an agent renders a proxy preview, runs `rds variants` to compare palette sizes or dither methods on one contact sheet, edits the recipe text, and renders full resolution with the same seed.
 
 ### 1.2 Design principles and priorities
 
@@ -33,12 +38,13 @@ A standalone HTML prototype called Radial Dissolve v0.1 exists (included under `
 6. Fast interaction, honest previews, and faithful export. Cache expensive processed layers independently of mask edits. Show when a preview is approximate or a render is stale.
 7. Local processing, no accounts, no telemetry, no cloud service or remote inference required; user images stay local by default.
 8. Practical scope: specialized image-processing editor, not a replacement for Photoshop, GIMP or Krita. The UI is layer-oriented; internal dependency graphs need not be exposed as a node editor.
+9. Agent-first interface. The engine takes strict, deterministic inputs and returns deterministic outputs. Fuzzy interpretation (reading loose sketches, guessing intent, choosing artistic settings) belongs to the calling agent, never the engine. Every input the engine accepts has one documented meaning.
 
 ### 1.3 Scope boundaries
 
 In scope by v1.0: raster source import, procedural processed layers, independent masks and curve editors, authentic dithering and palette tools, conventional and discrete compositing, focused mask painting and path editing, photographic adjustments, preview, undo/redo, presets, project persistence, flat and OpenRaster export, Windows packaging, portable architecture.
 
-Out of scope before v1.0: general-purpose illustration, text, typography, healing/cloning, content-aware retouching, RAW development engine, arbitrary external plugin execution, Photoshop plugin compatibility, AI-generated content, broad node-based editing, animation/video, remote collaboration. A GIMP 3 integration and advanced depth-map estimation may follow; support importing a pre-existing grayscale depth map without requiring AI. A batch/headless CLI is in scope; a sophisticated batch GUI is not required.
+Out of scope before v1.0: general-purpose illustration, text, typography, healing/cloning, content-aware retouching, RAW development engine, arbitrary external plugin execution, Photoshop plugin compatibility, AI-generated content, broad node-based editing, animation/video, remote collaboration. A GIMP 3 integration and advanced depth-map estimation may follow; support importing a pre-existing grayscale depth map without requiring AI. The headless engine and CLI, including the agent interface (§2.10), are the primary product; a sophisticated batch GUI is not required. The Qt editor stays in scope but is scheduled after v0.1.
 
 ## 2. Functional requirements
 
@@ -178,7 +184,24 @@ Use a professional, restrained dark interface. The canvas dominates. Layout: top
 - Full-res output uses the same render engine and parameters as accurate preview, never an enlarged proxy. Export snapshot is immutable during the job. Show actual resolution/format/profile, transparency policy, and whether output is indexed. Cancellation or failure leaves existing target intact. Explicit overwrite confirmation or alternate filename. Use temporary sibling and atomic replace where supported.
 - PNG: 8-bit RGB/RGBA, 16-bit where decoder/encoder path truly supports it; embed output ICC. Do not advertise 16-bit if an intermediate writer truncates. TIFF for lossless high bit depth; JPEG quality and matte; metadata stripped by default for privacy, optional preserve except corrected orientation. Output space defaults sRGB; avoid repeated profile conversion. Protected region equality defined against decoded, orientation-corrected canonical source in same output space/bit depth, not original compressed JPEG bytes.
 - Native project `.rds` stores all procedural data. OpenRaster `.ora` export stores rendered layers, flattened preview/merged image and stack metadata per specification. For discrete replacement, conventional transparent-layer masks are not generally equivalent when source alpha is partial or when ORA blends in a different color space. Provide an appearance-preserving flattened fallback (and optional editable approximation or flattened groups); label any loss. Test actual import in GIMP or Krita and compare rendered appearance. Never advertise editable procedural round-trip via ORA. No GIMP integration required for v1.0.
-- CLI (same engine): `rds render input.rds --output result.png`, `rds inspect input.rds`, `rds validate input.rds`, and a documented way to apply a preset to an input image; machine-readable diagnostics optional. Nonzero exit on errors; progress to stderr, no GUI dependency in core. Explicit overwrite switch. CLI and GUI renders of identical snapshot must match.
+- CLI (same engine): `rds render input.rds --output result.png`, `rds inspect input.rds`, `rds validate input.rds`, and a documented way to apply a preset to an input image; plus the agent-interface commands in §2.10. Machine-readable JSON output is required for agent-facing commands (§2.10). Nonzero exit on errors; progress to stderr, no GUI dependency in core. Explicit overwrite switch. CLI and GUI renders of identical snapshot must match.
+
+### 2.10 Agent interface (AGT) — v0.1
+
+The CLI is the product surface for AI agents. Design it for small local models first: few commands, small inputs, predictable outputs, no hidden state.
+
+- AGT-01 Strict inputs: a render is fully determined by a photo, zero or more mask PNGs, and a small JSON recipe (processors, parameters, palettes, fields, layers, transitions, seeds). Same inputs, same engine version: byte-identical PNG output. Unknown keys, unknown IDs and out-of-range values are errors, never silently ignored or clamped.
+- AGT-02 Recipes and presets as editable text: recipes and presets are plain JSON files a human or agent can read, diff and edit. A preset is a recipe without source-specific paths. Provide a documented JSON schema (or equivalent validation rules) and ship it with `rds describe --json`.
+- AGT-03 `rds describe --json`: self-documents every processor, field, mask operation, transition, palette and CLI command, with each parameter's type, range, default, unit and determinism, plus recipe schema, sketch legend, exit codes and engine version. Generated from the same registry the engine validates against, so it cannot drift.
+- AGT-04 Fix-it errors, JSON output, exit codes: every error names the offending file/key/value, the allowed values or range, and a suggested fix. Agent-facing commands accept `--json` and then write one JSON object (result or error) to stdout; human text and progress go to stderr. Exit codes are stable, documented numbers per error class (e.g. usage, input file, recipe validation, render failure), listed by `describe`.
+- AGT-05 Sketch input: the user draws on a copy of the photo in any image editor and saves it as PNG. Two modes:
+  - Strict mode: marks use a small documented colour legend (a handful of pure colours, each with one fixed meaning, e.g. protect, degrade region, focal point). The engine diffs the sketch against the original, classifies changed pixels by nearest legend colour within a documented tolerance, and writes mask PNGs plus a recipe (or a report of what it found) as JSON. Colours outside the legend, size mismatch or a recompressed/resized sketch are reported as fix-it errors. This path needs no vision, so small text-only local models can drive it.
+  - Loose mode: free marks (circles, arrows, scribbles, handwriting) with no legend. A vision-capable calling agent reads the sketch, decides what the marks mean, and produces mask PNGs and a recipe in strict form. The engine does not interpret loose marks.
+- AGT-06 Fast proxy previews: `rds render --proxy` (documented long-edge size, e.g. 1200 px) returns quickly and labels the output as proxy in its JSON result and filename/metadata convention. Proxy output is never used as final export (see §3.5).
+- AGT-07 `rds variants`: renders a contact sheet of several recipe variations (e.g. palette size, dither method, seed, reach) in one call, each cell labelled with its variation, plus a JSON index mapping cells to recipes. Default to proxy resolution.
+- AGT-08 Fixed seeds: every stochastic processor and transition takes an explicit seed with a documented default. Seeds live in the recipe. No time-, process- or platform-dependent randomness.
+- AGT-09 Self-sufficient help: `rds --help` and each subcommand's `--help` name the strict inputs, the sketch workflow, `describe`, and where to find exit codes, so a fresh agent with only a marked-up photo and `rds --help` can reach the right render (ACCEPTANCE §G).
+- AGT-10 Local and remote agents: local agents call the CLI directly (Windows command line, file paths with spaces and Unicode). Remote agents are supported later by a thin MCP wrapper that exposes the same CLI commands and JSON results without adding rendering logic (ROADMAP, MCP wrapper milestone).
 
 ## 3. Architecture and technical design
 
@@ -186,7 +209,7 @@ Use a professional, restrained dark interface. The canvas dominates. Layout: top
 
 Python 3.12 is a proposed initial baseline; select a supported minor version after verifying binary wheels and packaging compatibility on Windows. Record rationale and lock the tested versions. PySide6 for Qt Widgets UI (QGraphicsView or a lean custom canvas; choose based on demonstrated fit). NumPy for array math; SciPy for EDT and filters; Pillow/LittleCMS for decoding, ICC and encoding; OpenCV optional for operations that benefit materially; Numba or a vetted compiled backend for sequential diffusion if benchmarked necessary. Start with simple CPU reference kernels and accelerate measured bottlenecks. Consider libvips only if real large-image tests justify it. Do not require all candidate libraries. Use no GPU dependency for correctness. Optional acceleration must pass reference equivalence tests and have explicit availability/failure behavior. Verify dependencies before adopting them; this brief does not assert their latest API/version or license compatibility.
 
-Use `pyproject.toml`, src layout, pinned/locked reproducible dependency set, `pytest`, Ruff (lint/format), type checking for public interfaces and state models, Git and CI. Separate optional GUI/dev/accelerator dependencies as needed. Provide a Windows quickstart using a virtual environment, and eventual packaged application (e.g. PyInstaller, selected after build proof). No runtime network fetches. Audit distribution licensing (notably Qt/PySide terms and bundled algorithms/palettes); choose project's own license with owner before public distribution. Do not copy code merely because GitHub makes it visible.
+Use `pyproject.toml`, src layout, pinned/locked reproducible dependency set, `pytest`, Ruff (lint/format), type checking for public interfaces and state models, Git and CI. Separate optional GUI/dev/accelerator dependencies as needed. Provide a Windows quickstart using a virtual environment, and eventual packaged application (e.g. PyInstaller, selected after build proof). No runtime network fetches. Audit distribution licensing (notably Qt/PySide terms and bundled algorithms/palettes); the project license is MIT, copyright Jason Donnelly (leastfraction); check every dependency's license before adding it (libimagequant is GPLv3, so optional only) and keep third-party notices transparent. Do not copy code merely because GitHub makes it visible.
 
 ### 3.2 Module boundaries — simple by default
 
@@ -207,6 +230,7 @@ radial-dissolve-studio/
     render.py         # dependency evaluation, caches, job snapshots
     project_io.py     # safe native persistence and exports
     cli.py
+    sketch.py         # strict-legend sketch diff -> masks + recipe
     ui/               # Qt canvas, panels, commands, workers as needed
   tests/              # unit, integration, GUI, regression, benchmark
   assets/             # licensed built-in palettes/presets/fixtures
@@ -279,4 +303,4 @@ Use original algorithm descriptions, independently generated fixtures and vetted
 
 ## 5. Delivery and authority
 
-See `ROADMAP.md` for staged milestones, `ACCEPTANCE.md` for required evidence and `AGENTS.md` for mandatory operating rules. These documents are complementary; the project brief defines product semantics. When an ambiguity is reversible, make the simplest reasonable decision, document it and demonstrate it rather than ask for approval. If a decision contradicts an explicit requirement, do not silently override it. Record a proposed change and evidence; use the original requirement until the owner authorizes a material scope change. Never treat unimplemented features or unrun tests as complete. Deliver a usable app and source, not just a UI mockup. The initial HTML is reference-only and must not be mistaken for the desktop application.
+See `ROADMAP.md` for staged milestones, `ACCEPTANCE.md` for required evidence and `AGENTS.md` for mandatory operating rules. These documents are complementary; the project brief defines product semantics. When an ambiguity is reversible, make the simplest reasonable decision, document it and demonstrate it rather than ask for approval. If a decision contradicts an explicit requirement, do not silently override it. Record a proposed change and evidence; use the original requirement until the owner authorizes a material scope change. Never treat unimplemented features or unrun tests as complete. Deliver a usable engine and CLI (and later the editor) with source, not just a UI mockup. The initial HTML is reference-only and must not be mistaken for the desktop application.
